@@ -103,3 +103,15 @@ mvn test
 - Set `DDL_AUTO=validate` in a mature deployment and introduce Flyway/Liquibase migrations before evolving the schema.
 - All stored appointment timestamps are UTC `Instant` values. The slot `date` filter is therefore a UTC calendar date.
 - The price is copied into the appointment at booking time, so later service price changes do not alter existing bookings.
+
+=================================================================================================================================
+@sbarge
+AI-Assisted Development
+
+This project was developed using OpenAI Codex as an AI-assisted
+development tool. I defined the requirements, architecture, business
+rules and API design, and reviewed, tested and validated the final
+implementation.
+
+Codex was used to assist with code generation, refactoring,
+documentation and test creation.
