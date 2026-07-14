@@ -1,0 +1,49 @@
+package com.app.salon.appointment;
+
+import com.app.salon.common.ConflictException;
+import com.app.salon.common.CurrentUser;
+import com.app.salon.common.ForbiddenException;
+import com.app.salon.common.NotFoundException;
+import com.app.salon.slot.AvailabilitySlot;
+import com.app.salon.slot.AvailabilitySlotRepository;
+import com.app.salon.user.Role;
+import com.app.salon.user.UserAccount;
+import com.app.salon.user.UserRepository;
+import com.app.salon.common.*;
+import com.app.salon.slot.*;
+import com.app.salon.user.*;
+import org.springframework.data.domain.*;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.Instant;
+import static com.app.salon.appointment.AppointmentDtos.*;
+
+@Service
+public class AppointmentService {
+    private final AppointmentRepository appointments;private final AvailabilitySlotRepository slots;private final UserRepository users;private final CurrentUser current;
+    public AppointmentService(AppointmentRepository appointments,AvailabilitySlotRepository slots,UserRepository users,CurrentUser current){this.appointments=appointments;this.slots=slots;this.users=users;this.current=current;}
+    @Transactional public AppointmentResponse book(BookingRequest r,Authentication auth){
+        UserAccount customer=current.require(auth);if(customer.getRole()!= Role.CUSTOMER)throw new ForbiddenException("Only customers can book appointments");
+        AvailabilitySlot slot=slots.findByIdForUpdate(r.slotId()).orElseThrow(()->new NotFoundException("Availability slot not found"));
+        users.findByIdForUpdate(slot.getProvider().getId()).orElseThrow(()->new NotFoundException("Provider not found"));
+        if(slot.isBooked())throw new ConflictException("This time slot has already been booked");
+        if(!slot.getStartAt().isAfter(Instant.now()))throw new ConflictException("Past time slots cannot be booked");
+        if(!slot.getService().isActive())throw new ConflictException("This service is no longer active");
+        if(appointments.hasActiveOverlap(slot.getProvider().getId(),slot.getStartAt(),slot.getEndAt()))throw new ConflictException("The provider is already booked during this time");
+        slot.book();Appointment a=appointments.save(new Appointment(customer,slot,r.notes()==null?null:r.notes().trim()));return AppointmentResponse.from(a);
+    }
+    @Transactional public AppointmentResponse cancel(Long id,Authentication auth){
+        Appointment a=appointments.findByIdForUpdate(id).orElseThrow(()->new NotFoundException("Appointment not found"));UserAccount actor=current.require(auth);
+        boolean allowed=a.getCustomer().getId().equals(actor.getId())||a.getProvider().getId().equals(actor.getId());if(!allowed)throw new ForbiddenException("You cannot cancel this appointment");
+        if(a.getStatus()==AppointmentStatus.CANCELLED)throw new ConflictException("Appointment is already cancelled");
+        AvailabilitySlot slot=slots.findByIdForUpdate(a.getSlot().getId()).orElseThrow(()->new NotFoundException("Availability slot not found"));a.cancel();slot.release();return AppointmentResponse.from(a);
+    }
+    @Transactional(readOnly=true) public AppointmentResponse get(Long id,Authentication auth){Appointment a=appointments.findById(id).orElseThrow(()->new NotFoundException("Appointment not found"));checkVisible(a,current.require(auth));return AppointmentResponse.from(a);}
+    @Transactional(readOnly=true) public Page<AppointmentResponse> list(AppointmentStatus status,Instant from,Instant to,Authentication auth,Pageable pageable){
+        UserAccount u=current.require(auth);Specification<Appointment> spec=u.getRole()==Role.CUSTOMER?(root,q,cb)->cb.equal(root.get("customer").get("id"),u.getId()):(root,q,cb)->cb.equal(root.get("provider").get("id"),u.getId());
+        if(status!=null)spec=spec.and((root,q,cb)->cb.equal(root.get("status"),status));if(from!=null)spec=spec.and((root,q,cb)->cb.greaterThanOrEqualTo(root.get("startAt"),from));if(to!=null)spec=spec.and((root,q,cb)->cb.lessThan(root.get("startAt"),to));return appointments.findAll(spec,pageable).map(AppointmentResponse::from);
+    }
+    private void checkVisible(Appointment a,UserAccount u){if(!a.getCustomer().getId().equals(u.getId())&&!a.getProvider().getId().equals(u.getId()))throw new ForbiddenException("You cannot view this appointment");}
+}
