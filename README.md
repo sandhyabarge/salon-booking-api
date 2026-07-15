@@ -106,12 +106,30 @@ mvn test
 
 =================================================================================================================================
 @sbarge
-AI-Assisted Development
+AI-Assisted Development but code review by sbarge and tested manually in local environment and validated.
+Codex was used to assist with code generation, refactoring,documentation and test creation.
+Docker needs to be installed in local environment and build and deploy application in docker container.
 
-This project was developed using OpenAI Codex as an AI-assisted
-development tool. I defined the requirements, architecture, business
-rules and API design, and reviewed, tested and validated the final
-implementation.
+Docker Deployment Instructions:
 
-Codex was used to assist with code generation, refactoring,
-documentation and test creation.
+Dockerfile is well-structured and should work for a Spring Boot application. It:
+
+1. Builds the application with Maven.
+2. Uses a smaller JRE image for runtime.
+3. Runs as a non-root user.
+4. Exposes port 8080.
+
+
+Deploy on your Windows laptop
+1.  Download and install Docker.
+    Install Docker Desktop for Windows.
+    Start Docker Desktop.
+    Wait until it says Engine running.
+2.  Open a terminal in your project directory.
+    Build and start the containers: docker compose up --build
+
+3. The first build may take several minutes because it needs to download:
+Maven dependencies
+Java 21 images
+PostgreSQL image
+4. Test:   http://localhost:8080/swagger-ui/index.html
