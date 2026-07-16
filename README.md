@@ -10,7 +10,7 @@ A Spring Boot 3 / Java 21 REST backend for salons and other appointment-based sm
 - Search by text, price range, provider, and active state
 - Pageable, sortable service, slot, and appointment responses (maximum page size 100)
 - Provider-owned availability with overlap prevention
-- Customer booking and customer/provider cancellation
+- Customer booking plus customer/provider cancellation and rescheduling
 - Double-booking prevention using transactional pessimistic row locks, provider serialization, slot state, and time-overlap checks
 - Jakarta Bean Validation and RFC 9457 Problem Details error responses
 - OpenAPI JSON and interactive Swagger UI
@@ -57,6 +57,7 @@ Use **Authorize** in Swagger with the token returned by registration/login. Swag
 | POST | `/api/appointments` | Customer | Book a slot |
 | GET | `/api/appointments` | Authenticated | List own customer/provider appointments |
 | GET | `/api/appointments/{id}` | Participant | View an appointment |
+| PATCH | `/api/appointments/{id}/reschedule` | Participant | Move a booking to another available slot for the same service/provider |
 | DELETE | `/api/appointments/{id}` | Participant | Cancel and release its slot |
 
 List endpoints accept Spring pagination parameters such as `page=0&size=20&sort=startAt,asc`.
@@ -90,6 +91,16 @@ curl -X POST http://localhost:8080/api/appointments \
   -H 'Authorization: Bearer CUSTOMER_TOKEN' -H 'Content-Type: application/json' \
   -d '{"slotId":1,"notes":"First visit"}'
 ```
+
+Reschedule an active appointment to another available slot belonging to the same service and provider:
+
+```bash
+curl -X PATCH http://localhost:8080/api/appointments/1/reschedule \
+  -H 'Authorization: Bearer CUSTOMER_TOKEN' -H 'Content-Type: application/json' \
+  -d '{"newSlotId":2}'
+```
+
+The operation is atomic: the old slot is released only when the new slot is successfully reserved. A cancelled appointment cannot be rescheduled.
 
 ## Test
 
@@ -133,3 +144,243 @@ Maven dependencies
 Java 21 images
 PostgreSQL image
 4. Test:   http://localhost:8080/swagger-ui/index.html
+
+=================================================================================================
+==================== @sbarge:LOCAL TESTING     =============================================================================
+=================================================================================================
+
+====================================================================================================================================
+https://github.com/sandhyabarge/salon-booking-api.git
+@sbarge: SALON APPLICATION TESTING
+
+====================================================================================================================================
+Use swagger UI for Testing
+Web Url
+http://localhost:8080/swagger-ui/index.html#
+
+====================================================================================================================================
+SAMPLE REQUEST RESPONSES
+
+====================================================================================================================================
+
+Register as PROVIDER or CUSTOMER
+http://localhost:8080/api/auth/register
+
+Requests
+{
+"email": "sandhya.barge06@gmail.com",
+"password": "password123",
+"displayName": "Sandhya Barge",
+"role": "PROVIDER"
+}
+
+
+{
+"email": "barge.nilesh@gmail.com",
+"password": "password456",
+"displayName": "Nilesh Barge",
+"role": "CUSTOMER"
+}
+
+
+Get Token to use APIs
+
+http://localhost:8080/api/auth/login
+
+
+{
+"email": "sandhya.barge06@gmail.com",
+"password": "password123"
+}
+
+{
+"token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzYW5kaHlhLmJhcmdlMDZAZ21haWwuY29tIiwicm9sZSI6IlBST1ZJREVSIiwiaWF0IjoxNzgzOTI3NjY4LCJleHAiOjE3ODQwMTQwNjh9.B-aXlxIteNUZrgCUht2D9LGC0cnR7BB1teDy-sQy7X0",
+"tokenType": "Bearer",
+"expiresInMs": 86400000,
+"user": {
+"id": 1,
+"email": "sandhya.barge06@gmail.com",
+"displayName": "Sandhya Barge",
+"role": "PROVIDER"
+}
+}
+
+====================================================================================================================================
+====================================================================================================================================
+
+
+
+POST http://localhost:8080/api/services
+Request1
+{
+"name": "HairColor",
+"description": "Wash and color",
+"price": 1000.00,
+"durationMinutes": 60,
+"active": true
+}
+
+Request2
+{
+"name": "Haircut",
+"description": "Wash, haircut and styling",
+"price": 500.00,
+"durationMinutes": 45,
+"active": true
+}
+
+
+
+Response
+{
+"id": 2,
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"name": "HairColor",
+"description": "Wash and color",
+"price": 1000,
+"durationMinutes": 60,
+"active": true
+}
+
+====================================================================================================================================
+====================================================================================================================================
+
+Get Service by ID
+http://localhost:8080/api/services/2
+
+Response
+{
+"id": 2,
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"name": "Hair Cut",
+"description": "Hair Cut and wash",
+"price": 500,
+"durationMinutes": 60,
+"active": true
+}
+
+====================================================================================================================================
+====================================================================================================================================
+
+
+{
+"email": "sandhya.barge06@gmail.com",
+"password": "password123",
+"displayName": "Sandhya Barge",
+"role": "PROVIDER"
+}
+
+
+====================================================================================================================================
+====================================================================================================================================
+
+
+Create Slot
+{
+"serviceId": 1,
+"startAt": "2027-01-01T08:20:03.994Z"
+}
+
+
+Response 201
+
+====================================================================================================================================
+====================================================================================================================================
+Get Services
+Request http://localhost:8080/api/services/2
+
+{
+"id": 2,
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"name": "HairColor",
+"description": "Wash and color",
+"price": 1000,
+"durationMinutes": 60,
+"active": true
+}
+
+Response
+{
+"id": 2,
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"name": "HairColor",
+"description": "Wash and color",
+"price": 1000,
+"durationMinutes": 60,
+"active": true
+}
+
+====================================================================================================================================
+====================================================================================================================================
+Book Appointments but logged in as a PROVIDER
+http://localhost:8080/api/appointments
+
+{
+"slotId": 1,
+"notes": "First visit"
+}
+
+Response 403
+{
+"type": "about:blank",
+"title": "Forbidden",
+"status": 403,
+"detail": "Only customers can book appointments",
+"instance": "/api/appointments",
+"timestamp": "2026-07-13T08:45:48.340219400Z"
+
+====================================================================================================================================
+====================================================================================================================================
+
+Book Appointments but logged in as a CUSTOMER
+http://localhost:8080/api/appointments
+
+{
+"slotId": 1,
+"notes": "First visit"
+}
+
+Response 201
+{
+"id": 1,
+"customerId": 2,
+"customerName": "Nilesh Barge",
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"serviceId": 1,
+"serviceName": "Haircut",
+"slotId": 1,
+"startAt": "2027-01-01T08:20:03.994Z",
+"endAt": "2027-01-01T09:05:03.994Z",
+"price": 500,
+"notes": "First visit",
+"status": "BOOKED",
+"createdAt": "2026-07-13T08:52:03.249714800Z"
+}
+
+====================================================================================================================================
+====================================================================================================================================
+
+Duplicate Registration
+Request
+{
+"email": "sandhya.barge06@gmail.com",
+"password": "password123",
+"displayName": "Sandhya Barge",
+"role": "PROVIDER"
+}
+
+
+Response 409
+{
+"type": "about:blank",
+"title": "Conflict",
+"status": 409,
+"detail": "Email is already registered",
+"instance": "/api/auth/register",
+"timestamp": "2026-07-14T06:15:22.865686100Z"
+}
