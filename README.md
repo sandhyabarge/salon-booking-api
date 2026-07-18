@@ -158,7 +158,10 @@ Use swagger UI for Testing
 Web Url
 http://localhost:8080/swagger-ui/index.html#
 
-====================================================================================================================================
+========================================
+
+
+============================================================================================
 SAMPLE REQUEST RESPONSES
 
 ====================================================================================================================================
@@ -183,7 +186,7 @@ Requests
 }
 
 
-Get Token to use APIs
+Login as a PROVIDER and get Token to use APIs
 
 http://localhost:8080/api/auth/login
 
@@ -206,9 +209,10 @@ http://localhost:8080/api/auth/login
 }
 
 ====================================================================================================================================
+USE AUTH TOKEN TO CALL APIs. SWAGGER UI is used for TESTING
 ====================================================================================================================================
 
-
+CREATE SERVICE
 
 POST http://localhost:8080/api/services
 Request1
@@ -264,59 +268,195 @@ Response
 ====================================================================================================================================
 ====================================================================================================================================
 
+View all services (GET parameters are optional)
+
+http://localhost:8080/api/services?page=0&size=20&sort=name%2CASC
+
 
 {
-"email": "sandhya.barge06@gmail.com",
-"password": "password123",
-"displayName": "Sandhya Barge",
-"role": "PROVIDER"
+"content": [
+{
+"id": 1,
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"name": "HairColor",
+"description": "Wash and color",
+"price": 1000,
+"durationMinutes": 60,
+"active": true
+},
+{
+"id": 2,
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"name": "Haircut",
+"description": "Wash, haircut and styling",
+"price": 500,
+"durationMinutes": 45,
+"active": true
+}
+],
+"pageable": {
+"pageNumber": 0,
+"pageSize": 20,
+"sort": {
+"empty": false,
+"sorted": true,
+"unsorted": false
+},
+"offset": 0,
+"paged": true,
+"unpaged": false
+},
+"last": true,
+"totalPages": 1,
+"totalElements": 2,
+"first": true,
+"size": 20,
+"number": 0,
+"sort": {
+"empty": false,
+"sorted": true,
+"unsorted": false
+},
+"numberOfElements": 2,
+"empty": false
 }
 
+====================================================================================================================================
+====================================================================================================================================
+Update service
+http://localhost:8080/api/services/1
+
+Response
+{
+"name": "Hair Cut,wash and blow dry",
+"description": "Hair Cut,wash and blow dry",
+"price": 600,
+"durationMinutes": 45,
+"active": true
+}
+Response 200
+{
+"id": 1,
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"name": "Hair Cut,wash and blow dry",
+"description": "Hair Cut,wash and blow dry",
+"price": 600,
+"durationMinutes": 45,
+"active": true
+}
+====================================================================================================================================
+====================================================================================================================================
+Delete Service by Id
+http://localhost:8080/api/services/2
+
+Response 204
 
 ====================================================================================================================================
 ====================================================================================================================================
-
-
 Create Slot
+Request1
+{
+"serviceId": 1,
+"startAt": "2026-08-20T10:00:00Z"
+}
+
+Request2
 {
 "serviceId": 1,
 "startAt": "2027-01-01T08:20:03.994Z"
 }
-
+Request3
+{
+"serviceId": 2,
+"startAt": "2027-02-02T08:20:03.994Z"
+}
 
 Response 201
-
-====================================================================================================================================
-====================================================================================================================================
-Get Services
-Request http://localhost:8080/api/services/2
-
 {
-"id": 2,
+"id": 1,
+"serviceId": 1,
+"serviceName": "Hair Cut,wash and blow dry",
 "providerId": 1,
 "providerName": "Sandhya Barge",
-"name": "HairColor",
-"description": "Wash and color",
-"price": 1000,
-"durationMinutes": 60,
-"active": true
+"startAt": "2027-01-01T08:20:03.994Z",
+"endAt": "2027-01-01T09:05:03.994Z",
+"available": true
 }
-
-Response
 {
 "id": 2,
+"serviceId": 2,
+"serviceName": "Haircut",
 "providerId": 1,
 "providerName": "Sandhya Barge",
-"name": "HairColor",
-"description": "Wash and color",
-"price": 1000,
-"durationMinutes": 60,
-"active": true
+"startAt": "2027-02-02T08:20:03.994Z",
+"endAt": "2027-02-02T09:05:03.994Z",
+"available": true
 }
+{
+"id": 3,
+"serviceId": 1,
+"serviceName": "HairColor",
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"startAt": "2026-08-20T10:00:00Z",
+"endAt": "2026-08-20T11:00:00Z",
+"available": true
+}
+====================================================================================================================================
+====================================================================================================================================
+Get All slotsgetslots
+http://localhost:8080/api/slots?page=0&size=20&sort=startAt%2CASC
+By default, /api/slots only returns slots:
+Belonging to provider 1
+Not already booked
+Starting after the current time
+Starting within the next 90 days
 
+{
+"content": [
+{
+"id": 3,
+"serviceId": 1,
+"serviceName": "HairColor",
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"startAt": "2026-08-20T10:00:00Z",
+"endAt": "2026-08-20T11:00:00Z",
+"available": true
+}
+],
+"pageable": {
+"pageNumber": 0,
+"pageSize": 20,
+"sort": {
+"empty": false,
+"sorted": true,
+"unsorted": false
+},
+"offset": 0,
+"paged": true,
+"unpaged": false
+},
+"last": true,
+"totalPages": 1,
+"totalElements": 1,
+"size": 20,
+"number": 0,
+"sort": {
+"empty": false,
+"sorted": true,
+"unsorted": false
+},
+"numberOfElements": 1,
+"first": true,
+"empty": false
+}
 ====================================================================================================================================
 ====================================================================================================================================
-Book Appointments but logged in as a PROVIDER
+Book Appointments but logged in as a PROVIDER. Only customer can book appointments.
 http://localhost:8080/api/appointments
 
 {
@@ -383,4 +523,148 @@ Response 409
 "detail": "Email is already registered",
 "instance": "/api/auth/register",
 "timestamp": "2026-07-14T06:15:22.865686100Z"
+}
+
+=====================================================================================
+=====================================================================================
+
+1.Register as Customer
+   {
+   "email": "barge.nilesh@gmail.com",
+   "password": "passwd456",
+   "displayName": "Nilesh Barge",
+   "role": "CUSTOMER"
+   }
+2. Login with email and password used in registration.Use token in response to login
+3. Book appointment: http://localhost:8080/api/appointments
+4. Request:
+   {
+   "slotId": 1,
+   "notes": "string"
+   }
+Response 201 
+{
+   "id": 1,
+   "customerId": 2,
+   "customerName": "Nilesh Barge",
+   "providerId": 1,
+   "providerName": "Sandhya Barge",
+   "serviceId": 1,
+   "serviceName": "HairCut",
+   "slotId": 1,
+   "startAt": "2027-01-01T06:25:10.619Z",
+   "endAt": "2027-01-01T06:55:10.619Z",
+   "price": 500,
+   "notes": "string",
+   "status": "BOOKED",
+   "createdAt": "2026-07-16T06:32:57.060445100Z"
+   }
+
+=====================================================================================
+=====================================================================================
+Reschedule appointment to same slot (conflict)
+
+http://localhost:8080/api/appointments/1/reschedule
+
+Request
+{
+"newSlotId": 1
+}
+
+Response:
+{
+"type": "about:blank",
+"title": "Conflict",
+"status": 409,
+"detail": "Appointment is already scheduled in this slot",
+"instance": "/api/appointments/1/reschedule",
+"timestamp": "2026-07-16T08:31:31.569383600Z"
+}  
+
+Changing appointment to new slot which does not exist
+Request 2
+{
+"newSlotId": 2
+}
+Response:
+'{
+"type": "about:blank",
+"title": "Not Found",
+"status": 404,
+"detail": "New availability slot not found",
+"instance": "/api/appointments/1/reschedule",
+"timestamp": "2026-07-16T08:33:04.102931900Z"
+}'
+
+============================================================================================
+=====================================================================================
+
+Login with PROVIDER and make new slot
+http://localhost:8080/api/slots
+
+Request
+{
+"serviceId": 1,
+"startAt": "2027-02-02T08:20:03.994Z"
+}
+
+Response
+{
+"id": 2,
+"serviceId": 1,
+"serviceName": "Hair Cut,wash and blow dry",
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"startAt": "2027-02-02T08:20:03.994Z",
+"endAt": "2027-02-02T09:05:03.994Z",
+"available": true
+}
+
+Login with CUSTOMER and reschedule appointment
+http://localhost:8080/api/appointments/1/reschedule
+Request
+{
+"newSlotId": 2
+
+}
+Response 200
+{
+"id": 1,
+"customerId": 2,
+"customerName": "Nilesh Barge",
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"serviceId": 1,
+"serviceName": "Hair Cut,wash and blow dry",
+"slotId": 2,
+"startAt": "2027-02-02T08:20:03.994Z",
+"endAt": "2027-02-02T09:05:03.994Z",
+"price": 600,
+"notes": "string",
+"status": "BOOKED",
+"createdAt": "2026-07-16T08:30:15.384721Z",
+"rescheduledAt": "2026-07-16T08:43:04.899734800Z"
+}
+=====================================================================================
+=====================================================================================
+Delete Appointment
+http://localhost:8080/api/appointments/1
+Response
+{
+"id": 1,
+"customerId": 2,
+"customerName": "Nilesh Barge",
+"providerId": 1,
+"providerName": "Sandhya Barge",
+"serviceId": 1,
+"serviceName": "Hair Cut,wash and blow dry",
+"slotId": 2,
+"startAt": "2027-02-02T08:20:03.994Z",
+"endAt": "2027-02-02T09:05:03.994Z",
+"price": 600,
+"notes": "string",
+"status": "CANCELLED",
+"createdAt": "2026-07-16T08:30:15.384721Z",
+"rescheduledAt": "2026-07-16T08:43:04.899735Z",
+"cancelledAt": "2026-07-16T08:45:50.344492300Z"
 }
