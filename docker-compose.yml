@@ -2,6 +2,7 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
+      - "1025:1025"
       - "8025:8025"
   db:
     image: postgres:17-alpine
@@ -24,13 +25,14 @@ services:
       DB_URL: jdbc:postgresql://db:5432/salon
       DB_USERNAME: salon
       DB_PASSWORD: salon
-      DDL_AUTO: update
-      SPRING_PROFILES_ACTIVE: dev
+      DDL_AUTO: validate
+      SPRING_PROFILES_ACTIVE: prod
       JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-me-123456}
       EMAIL_ENABLED: "true"
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
       MAIL_FROM: no-reply@salon.local
+      SPRINGDOC_ENABLED: "true"
     depends_on:
       db:
         condition: service_healthy

@@ -1,3 +1,6 @@
 package com.app.salon.user;
 
-public enum Role { CUSTOMER, PROVIDER }
+public enum Role {
+    CUSTOMER,
+    PROVIDER
+}

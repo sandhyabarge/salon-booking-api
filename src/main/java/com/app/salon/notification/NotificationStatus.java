@@ -1,2 +1,8 @@
 package com.app.salon.notification;
-public enum NotificationStatus { PENDING, SENT, FAILED, SKIPPED }
+
+public enum NotificationStatus {
+    PENDING,
+    SENT,
+    FAILED,
+    SKIPPED
+}

@@ -9,6 +9,9 @@ spring:
   jpa:
     hibernate:
       ddl-auto: ${DDL_AUTO:validate}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
   mail:
     host: ${MAIL_HOST}
     port: ${MAIL_PORT:587}

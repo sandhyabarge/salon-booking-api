@@ -1,2 +1,7 @@
 package com.app.salon.common;
-public class BadRequestException extends RuntimeException { public BadRequestException(String message) { super(message); } }
+
+public class BadRequestException extends RuntimeException {
+    public BadRequestException(String message) {
+        super(message);
+    }
+}
