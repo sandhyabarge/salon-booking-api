@@ -11,6 +11,8 @@ A Spring Boot 3 / Java 21 REST backend for salons and other appointment-based sm
 - Pageable, sortable service, slot, and appointment responses (maximum page size 100)
 - Provider-owned availability with overlap prevention
 - Customer booking plus customer/provider cancellation and rescheduling
+- Durable email confirmation, cancellation, rescheduling, and reminder notifications
+- Automated 24-hour reminders with delivery history and retry APIs
 - Double-booking prevention using transactional pessimistic row locks, provider serialization, slot state, and time-overlap checks
 - Jakarta Bean Validation and RFC 9457 Problem Details error responses
 - OpenAPI JSON and interactive Swagger UI
@@ -35,11 +37,31 @@ docker compose up --build
 
 On PowerShell, use `$env:JWT_SECRET='...'` before `docker compose up --build`.
 
+## Environment configuration
+
+Spring uses the `dev` profile by default. Configuration is split across:
+
+- `application.yml` for settings shared by every environment
+- `application-dev.yml` for local H2, Mailpit, and development defaults
+- `application-prod.yml` for PostgreSQL and authenticated SMTP settings
+
+To test email locally, start Mailpit and the API:
+
+```powershell
+docker compose up -d mailpit
+mvn spring-boot:run
+```
+
+Mailpit accepts SMTP on `localhost:1025`; its inbox is available at <http://localhost:8025>. The checked-in `.env.example` documents all email settings without containing credentials. Spring Boot does not automatically read `.env` when launched directly, so keep the development defaults or load any overrides into your shell.
+
+For production, set `SPRING_PROFILES_ACTIVE=prod` and provide `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM`. The production profile defaults to SMTP port `587`, authentication, and required STARTTLS. Do not put real credentials in an application YAML file or commit them to Git.
+
 ## API documentation
 
 - Swagger UI: <http://localhost:8080/swagger-ui.html>
 - OpenAPI document: <http://localhost:8080/v3/api-docs>
 - Health: <http://localhost:8080/actuator/health>
+- Local email inbox when using Docker: <http://localhost:8025>
 
 Use **Authorize** in Swagger with the token returned by registration/login. Swagger applies the `Bearer` scheme automatically.
 
@@ -59,6 +81,10 @@ Use **Authorize** in Swagger with the token returned by registration/login. Swag
 | GET | `/api/appointments/{id}` | Participant | View an appointment |
 | PATCH | `/api/appointments/{id}/reschedule` | Participant | Move a booking to another available slot for the same service/provider |
 | DELETE | `/api/appointments/{id}` | Participant | Cancel and release its slot |
+| GET | `/api/notifications` | Authenticated | View own email delivery history |
+| GET | `/api/notifications/{id}` | Recipient | View one notification |
+| POST | `/api/notifications/{id}/retry` | Recipient | Retry failed or skipped delivery |
+| POST | `/api/notifications/appointments/{id}/reminder` | Participant | Schedule a customer reminder |
 
 List endpoints accept Spring pagination parameters such as `page=0&size=20&sort=startAt,asc`.
 
@@ -102,6 +128,16 @@ curl -X PATCH http://localhost:8080/api/appointments/1/reschedule \
 
 The operation is atomic: the old slot is released only when the new slot is successfully reserved. A cancelled appointment cannot be rescheduled.
 
+Schedule an immediate reminder (use a future `scheduledFor` value to delay it):
+
+```bash
+curl -X POST http://localhost:8080/api/notifications/appointments/1/reminder \
+  -H 'Authorization: Bearer CUSTOMER_TOKEN' -H 'Content-Type: application/json' \
+  -d '{}'
+```
+
+Docker Compose starts Mailpit and enables email delivery automatically. Open <http://localhost:8025> to inspect captured messages.
+
 ## Test
 
 ```bash
@@ -143,6 +179,7 @@ Deploy on your Windows laptop
 Maven dependencies
 Java 21 images
 PostgreSQL image
+4. Start Mail server for local testing :  docker run --rm -p 1025:1025 -p 8025:8025 axllent/mailpit
 4. Test:   http://localhost:8080/swagger-ui/index.html
 
 =================================================================================================
@@ -168,14 +205,14 @@ SAMPLE REQUEST RESPONSES
 
 Register as PROVIDER or CUSTOMER
 http://localhost:8080/api/auth/register
-
-Requests
 {
 "email": "sandhya.barge06@gmail.com",
 "password": "password123",
 "displayName": "Sandhya Barge",
 "role": "PROVIDER"
 }
+
+Requests
 
 
 {
@@ -407,7 +444,7 @@ Response 201
 }
 ====================================================================================================================================
 ====================================================================================================================================
-Get All slotsgetslots
+Get All slots
 http://localhost:8080/api/slots?page=0&size=20&sort=startAt%2CASC
 By default, /api/slots only returns slots:
 Belonging to provider 1
@@ -540,7 +577,7 @@ Response 409
 4. Request:
    {
    "slotId": 1,
-   "notes": "string"
+   "notes": "Visit for Haircut"
    }
 Response 201 
 {
@@ -555,7 +592,7 @@ Response 201
    "startAt": "2027-01-01T06:25:10.619Z",
    "endAt": "2027-01-01T06:55:10.619Z",
    "price": 500,
-   "notes": "string",
+   "notes": "Visit for Haircut",
    "status": "BOOKED",
    "createdAt": "2026-07-16T06:32:57.060445100Z"
    }
@@ -667,4 +704,108 @@ Response
 "createdAt": "2026-07-16T08:30:15.384721Z",
 "rescheduledAt": "2026-07-16T08:43:04.899735Z",
 "cancelledAt": "2026-07-16T08:45:50.344492300Z"
+}
+
+=====================================================================================
+=====================================================================================
+Send email for reminder
+http://localhost:8080/api/notifications/appointments/1/reminder
+
+Request
+{
+"scheduledFor": "2026-07-25T10:00:00Z"  // Use timestamp beofre a day of appintment time
+}
+
+Response
+{
+"id": 5,
+"appointmentId": 1,
+"type": "REMINDER",
+"status": "PENDING",
+"recipientEmail": "barge.nilesh@gmail.com",
+"subject": "Appointment reminder: HairColor",
+"body": "Hello Nilesh Barge,\n\nYour appointment has been coming up.\nService: HairColor\nCustomer: Nilesh Barge\nProvider: Sandhya Barge\nStarts: 2026-08-20T10:00:00Z\nEnds: 2026-08-20T11:00:00Z\nPrice: 1000.00\n\nSalon Booking",
+"scheduledFor": "2026-07-25T10:00:00Z",
+"createdAt": "2026-07-24T12:35:17.899057500Z",
+"attempts": 0
+}
+=====================================================================================
+=====================================================================================
+Email Notifications API
+http://localhost:8080/api/notifications?page=0&size=20&sort=createdAt%2CDESC
+
+{
+"content": [
+{
+"id": 4,
+"appointmentId": 2,
+"type": "BOOKING_CONFIRMATION",
+"status": "SENT",
+"recipientEmail": "sandhya.barge06@gmail.com",
+"subject": "Appointment booked: HairColor",
+"body": "Hello Sandhya Barge,\n\nYour appointment has been booked.\nService: HairColor\nCustomer: Nilesh Barge\nProvider: Sandhya Barge\nStarts: 2026-07-26T10:00:00Z\nEnds: 2026-07-26T11:00:00Z\nPrice: 1000.00\n\nSalon Booking",
+"scheduledFor": "2026-07-25T02:25:06.188369Z",
+"createdAt": "2026-07-25T02:25:06.195366Z",
+"sentAt": "2026-07-25T02:25:17.539886Z",
+"attempts": 1
+},
+{
+"id": 2,
+"appointmentId": 1,
+"type": "BOOKING_CONFIRMATION",
+"status": "SENT",
+"recipientEmail": "sandhya.barge06@gmail.com",
+"subject": "Appointment booked: HairColor",
+"body": "Hello Sandhya Barge,\n\nYour appointment has been booked.\nService: HairColor\nCustomer: Nilesh Barge\nProvider: Sandhya Barge\nStarts: 2026-08-20T10:00:00Z\nEnds: 2026-08-20T11:00:00Z\nPrice: 1000.00\n\nSalon Booking",
+"scheduledFor": "2026-07-25T02:24:47.564002Z",
+"createdAt": "2026-07-25T02:24:47.587999Z",
+"sentAt": "2026-07-25T02:25:02.452808Z",
+"attempts": 1
+}
+],
+"pageable": {
+"pageNumber": 0,
+"pageSize": 20,
+"sort": {
+"empty": false,
+"sorted": true,
+"unsorted": false
+},
+"offset": 0,
+"paged": true,
+"unpaged": false
+},
+"totalPages": 1,
+"totalElements": 2,
+"last": true,
+"size": 20,
+"number": 0,
+"sort": {
+"empty": false,
+"sorted": true,
+"unsorted": false
+},
+"numberOfElements": 2,
+"first": true,
+"empty": false
+}
+
+Verify sent emails http://localhost:8025
+=====================================================================================
+=====================================================================================
+View Notification by id
+http://localhost:8080/api/notifications/2
+Response
+{
+"id": 2,
+"appointmentId": 1,
+"type": "BOOKING_CONFIRMATION",
+"status": "SENT",
+"recipientEmail": "sandhya.barge06@gmail.com",
+"subject": "Appointment booked: HairColor",
+"body": "Hello Sandhya Barge,\n\nYour appointment has been booked.\nService: HairColor\nCustomer: Nilesh Barge\nProvider: Sandhya Barge\nStarts: 2026-08-20T10:00:00Z\nEnds: 2026-08-20T11:00:00Z\nPrice: 1000.00\n\nSalon Booking",
+"scheduledFor": "2026-07-25T02:24:47.564002Z",
+"createdAt": "2026-07-25T02:24:47.587999Z",
+"sentAt": "2026-07-25T02:25:02.452808Z",
+"attempts": 1
 }

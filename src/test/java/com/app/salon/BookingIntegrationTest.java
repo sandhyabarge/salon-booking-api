@@ -12,6 +12,7 @@ import com.app.salon.user.UserAccount;
 import com.app.salon.user.UserRepository;
 import com.app.salon.appointment.*;
 import com.app.salon.common.ConflictException;
+import com.app.salon.notification.*;
 import com.app.salon.service.*;
 import com.app.salon.slot.*;
 import com.app.salon.user.*;
@@ -21,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -28,17 +30,18 @@ import static com.app.salon.appointment.AppointmentDtos.*;
 import static org.assertj.core.api.Assertions.*;
 
 @SpringBootTest
+@ActiveProfiles("test")
 class BookingIntegrationTest {
     @Autowired
     AppointmentService booking;@Autowired
     AppointmentRepository appointments;@Autowired
     AvailabilitySlotRepository slots;@Autowired
     BusinessServiceRepository services;@Autowired
-    UserRepository users;@Autowired PasswordEncoder encoder;
+    UserRepository users;@Autowired PasswordEncoder encoder;@Autowired NotificationRepository notificationRecords;@Autowired NotificationService notificationService;
     UserAccount firstCustomer;UserAccount secondCustomer;
     AvailabilitySlot slot;AvailabilitySlot secondSlot;
     @BeforeEach void setUp(){
-        appointments.deleteAll();slots.deleteAll();services.deleteAll();users.deleteAll();
+        notificationRecords.deleteAll();appointments.deleteAll();slots.deleteAll();services.deleteAll();users.deleteAll();
         UserAccount provider=users.save(new UserAccount("provider@example.com",encoder.encode("password123"),"Morgan", Role.PROVIDER));
         firstCustomer=users.save(new UserAccount("first@example.com",encoder.encode("password123"),"First",Role.CUSTOMER));
         secondCustomer=users.save(new UserAccount("second@example.com",encoder.encode("password123"),"Second",Role.CUSTOMER));
@@ -72,6 +75,19 @@ class BookingIntegrationTest {
 
         assertThatThrownBy(()->booking.reschedule(original.id(),new RescheduleRequest(secondSlot.getId()),auth(firstCustomer)))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("cancelled appointment");
+    }
+    @Test void bookingQueuesEmailForCustomerAndProvider(){
+        AppointmentResponse appointment=booking.book(new BookingRequest(slot.getId(),null),auth(firstCustomer));
+        assertThat(notificationRecords.findAll()).hasSize(2).allSatisfy(n->{
+            assertThat(n.getType()).isEqualTo(NotificationType.BOOKING_CONFIRMATION);
+            assertThat(n.getStatus()).isIn(NotificationStatus.PENDING,NotificationStatus.SKIPPED);
+        });
+    }
+    @Test void participantCanScheduleCustomerReminder(){
+        AppointmentResponse appointment=booking.book(new BookingRequest(slot.getId(),null),auth(firstCustomer));
+        NotificationDtos.NotificationResponse reminder=notificationService.queueReminder(appointment.id(),new NotificationDtos.ReminderRequest(Instant.now().plusSeconds(3600)),auth(firstCustomer));
+        assertThat(reminder.type()).isEqualTo(NotificationType.REMINDER);
+        assertThat(reminder.recipientEmail()).isEqualTo(firstCustomer.getEmail());
     }
     private Authentication auth(UserAccount u){return new UsernamePasswordAuthenticationToken(u.getEmail(),null);}
 }

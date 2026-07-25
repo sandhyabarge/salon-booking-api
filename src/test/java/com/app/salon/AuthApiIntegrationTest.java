@@ -1,19 +1,26 @@
 package com.app.salon;
 
 import com.app.salon.user.UserRepository;
+import com.app.salon.appointment.AppointmentRepository;
+import com.app.salon.notification.NotificationRepository;
+import com.app.salon.service.BusinessServiceRepository;
+import com.app.salon.slot.AvailabilitySlotRepository;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest @AutoConfigureMockMvc
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
 class AuthApiIntegrationTest {
-    @Autowired MockMvc mvc; @Autowired UserRepository users;
-    @BeforeEach void clean(){users.deleteAll();}
+    @Autowired MockMvc mvc; @Autowired UserRepository users;@Autowired NotificationRepository notifications;@Autowired AppointmentRepository appointments;@Autowired AvailabilitySlotRepository slots;@Autowired BusinessServiceRepository services;
+    @BeforeEach void clean(){notifications.deleteAll();appointments.deleteAll();slots.deleteAll();services.deleteAll();users.deleteAll();}
     @Test void registerReturnsTokenAndRejectsDuplicateEmail() throws Exception {
         String body= """
                 {"email":"customer@example.com","password":"password123","displayName":"Alex","role":"CUSTOMER"}""";

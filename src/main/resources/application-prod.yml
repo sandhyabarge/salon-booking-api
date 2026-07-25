@@ -1,0 +1,41 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:validate}
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:true}
+      mail.smtp.starttls.required: ${MAIL_STARTTLS_REQUIRED:true}
+      mail.smtp.connectiontimeout: ${MAIL_CONNECTION_TIMEOUT:10000}
+      mail.smtp.timeout: ${MAIL_TIMEOUT:10000}
+      mail.smtp.writetimeout: ${MAIL_WRITE_TIMEOUT:10000}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+  notifications:
+    email-enabled: ${EMAIL_ENABLED:true}
+    from: ${MAIL_FROM}
+
+management:
+  health:
+    mail:
+      enabled: ${EMAIL_ENABLED:true}
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_ENABLED:false}

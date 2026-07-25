@@ -1,0 +1,25 @@
+spring:
+  config:
+    activate:
+      on-profile: test
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  mail:
+    host: localhost
+    port: 1025
+app:
+  jwt:
+    secret: test-secret-key-that-is-at-least-32-bytes-long
+    expiration: 3600000
+  notifications:
+    email-enabled: false
+    scheduling-enabled: false
+management:
+  health:
+    mail:
+      enabled: false

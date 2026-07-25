@@ -45,6 +45,7 @@ public class ApiExceptionHandler {
         if(path.startsWith("/api/services"))return "Invalid service sort field. Use name, price, durationMinutes, createdAt, active, or id";
         if(path.startsWith("/api/slots"))return "Invalid slot sort field. Use startAt, endAt, or id";
         if(path.startsWith("/api/appointments"))return "Invalid appointment sort field. Use startAt, createdAt, status, price, or id";
+        if(path.startsWith("/api/notifications"))return "Invalid notification sort field. Use createdAt, scheduledFor, sentAt, status, type, or id";
         return "Invalid sort field";
     }
 }

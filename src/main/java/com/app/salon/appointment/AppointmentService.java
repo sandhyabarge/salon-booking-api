@@ -9,6 +9,7 @@ import com.app.salon.slot.AvailabilitySlotRepository;
 import com.app.salon.user.Role;
 import com.app.salon.user.UserAccount;
 import com.app.salon.user.UserRepository;
+import com.app.salon.notification.*;
 import com.app.salon.common.*;
 import com.app.salon.slot.*;
 import com.app.salon.user.*;
@@ -22,8 +23,8 @@ import static com.app.salon.appointment.AppointmentDtos.*;
 
 @Service
 public class AppointmentService {
-    private final AppointmentRepository appointments;private final AvailabilitySlotRepository slots;private final UserRepository users;private final CurrentUser current;
-    public AppointmentService(AppointmentRepository appointments,AvailabilitySlotRepository slots,UserRepository users,CurrentUser current){this.appointments=appointments;this.slots=slots;this.users=users;this.current=current;}
+    private final AppointmentRepository appointments;private final AvailabilitySlotRepository slots;private final UserRepository users;private final CurrentUser current;private final NotificationService notifications;
+    public AppointmentService(AppointmentRepository appointments,AvailabilitySlotRepository slots,UserRepository users,CurrentUser current,NotificationService notifications){this.appointments=appointments;this.slots=slots;this.users=users;this.current=current;this.notifications=notifications;}
     @Transactional public AppointmentResponse book(BookingRequest r,Authentication auth){
         UserAccount customer=current.require(auth);if(customer.getRole()!= Role.CUSTOMER)throw new ForbiddenException("Only customers can book appointments");
         AvailabilitySlot slot=slots.findByIdForUpdate(r.slotId()).orElseThrow(()->new NotFoundException("Availability slot not found"));
@@ -32,13 +33,13 @@ public class AppointmentService {
         if(!slot.getStartAt().isAfter(Instant.now()))throw new ConflictException("Past time slots cannot be booked");
         if(!slot.getService().isActive())throw new ConflictException("This service is no longer active");
         if(appointments.hasActiveOverlap(slot.getProvider().getId(),slot.getStartAt(),slot.getEndAt()))throw new ConflictException("The provider is already booked during this time");
-        slot.book();Appointment a=appointments.save(new Appointment(customer,slot,r.notes()==null?null:r.notes().trim()));return AppointmentResponse.from(a);
+        slot.book();Appointment a=appointments.save(new Appointment(customer,slot,r.notes()==null?null:r.notes().trim()));notifications.queueLifecycle(a,NotificationType.BOOKING_CONFIRMATION);return AppointmentResponse.from(a);
     }
     @Transactional public AppointmentResponse cancel(Long id,Authentication auth){
         Appointment a=appointments.findByIdForUpdate(id).orElseThrow(()->new NotFoundException("Appointment not found"));UserAccount actor=current.require(auth);
         boolean allowed=a.getCustomer().getId().equals(actor.getId())||a.getProvider().getId().equals(actor.getId());if(!allowed)throw new ForbiddenException("You cannot cancel this appointment");
         if(a.getStatus()==AppointmentStatus.CANCELLED)throw new ConflictException("Appointment is already cancelled");
-        AvailabilitySlot slot=slots.findByIdForUpdate(a.getSlot().getId()).orElseThrow(()->new NotFoundException("Availability slot not found"));a.cancel();slot.release();return AppointmentResponse.from(a);
+        AvailabilitySlot slot=slots.findByIdForUpdate(a.getSlot().getId()).orElseThrow(()->new NotFoundException("Availability slot not found"));a.cancel();slot.release();notifications.skipPending(a.getId(),false,"Appointment was cancelled");notifications.queueLifecycle(a,NotificationType.CANCELLATION);return AppointmentResponse.from(a);
     }
     @Transactional public AppointmentResponse reschedule(Long id,RescheduleRequest r,Authentication auth){
         Appointment appointment=appointments.findByIdForUpdate(id).orElseThrow(()->new NotFoundException("Appointment not found"));
@@ -55,7 +56,7 @@ public class AppointmentService {
         if(appointments.hasActiveOverlapExcluding(newSlot.getProvider().getId(),appointment.getId(),newSlot.getStartAt(),newSlot.getEndAt()))throw new ConflictException("The provider is already booked during this time");
 
         AvailabilitySlot oldSlot=slots.findByIdForUpdate(appointment.getSlot().getId()).orElseThrow(()->new NotFoundException("Current availability slot not found"));
-        oldSlot.release();newSlot.book();appointment.reschedule(newSlot);return AppointmentResponse.from(appointment);
+        oldSlot.release();newSlot.book();appointment.reschedule(newSlot);notifications.skipPending(appointment.getId(),true,"Appointment was rescheduled");notifications.queueLifecycle(appointment,NotificationType.RESCHEDULED);return AppointmentResponse.from(appointment);
     }
     @Transactional(readOnly=true) public AppointmentResponse get(Long id,Authentication auth){Appointment a=appointments.findById(id).orElseThrow(()->new NotFoundException("Appointment not found"));checkVisible(a,current.require(auth));return AppointmentResponse.from(a);}
     @Transactional(readOnly=true) public Page<AppointmentResponse> list(AppointmentStatus status,Instant from,Instant to,Authentication auth,Pageable pageable){

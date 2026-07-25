@@ -1,11 +1,7 @@
 spring:
-  datasource:
-    url: ${DB_URL:jdbc:h2:mem:salon;MODE=PostgreSQL;DB_CLOSE_DELAY=-1}
-    username: ${DB_USERNAME:sa}
-    password: ${DB_PASSWORD:}
+  profiles:
+    default: dev
   jpa:
-    hibernate:
-      ddl-auto: ${DDL_AUTO:update}
     open-in-view: false
     properties:
       hibernate:
@@ -20,9 +16,12 @@ server:
   port: ${PORT:8080}
 app:
   jwt:
-    # At least 32 bytes. Always override in production.
-    secret: ${JWT_SECRET:change-me-in-production-32-bytes-minimum!}
     expiration: ${JWT_EXPIRATION:86400000}
+  notifications:
+    scheduling-enabled: ${REMINDERS_ENABLED:true}
+    reminder-hours-before: ${REMINDER_HOURS_BEFORE:24}
+    reminder-scan-ms: ${REMINDER_SCAN_MS:60000}
+    delivery-scan-ms: ${NOTIFICATION_DELIVERY_SCAN_MS:15000}
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
